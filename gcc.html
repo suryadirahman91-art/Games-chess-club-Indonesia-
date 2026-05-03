@@ -1,0 +1,1200 @@
+<!DOCTYPE html>  <html>  
+<head>  
+<meta charset="UTF-8">  
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>gccindonesia</title>  <style>  
+body{  
+  font-family:Arial;  
+  text-align:center;  
+  
+  /* 🔥 warna teks jadi gold */  
+  color: gold;  
+}  
+  
+body{  
+  font-family:Arial;  
+  text-align:center;  
+  color: gold;  
+  
+  /* 🔥 background putih animasi */  
+  background: linear-gradient(-45deg, #ffffff, #f2f2f2, #ffffff, #eaeaea);
+  
+/* WRAPPER */  
+#boardWrapper{  
+  width:340px;  
+  margin:20px auto;  
+  display:flex;  
+}  
+  
+/* ANGKA 8-1 */  
+#ranks{  
+  display:flex;  
+  flex-direction:column;  
+  justify-content:space-between;  
+  height:320px;  
+  font-size:12px;  
+  margin-right:6px;  
+}  
+  
+/* BOARD */  
+#board{  
+  width:320px;  
+  height:320px;  
+  display:grid;  
+  grid-template-columns:repeat(8,1fr);  
+  border:2px solid #333;  
+}  
+  
+/* CELL */  
+.cell{  
+  width:40px;  
+  height:40px;  
+  display:flex;  
+  align-items:center;  
+  justify-content:center;  
+  cursor:pointer;  
+}  
+  
+.white{background:#f0d9b5;}  
+.black{background:#b58863;}  
+  
+.selected{  
+  outline:2px solid red;  
+}  
+  
+/* PIECE */  
+.cell img{  
+  width:34px;  
+  height:34px;  
+  pointer-events:none;  
+}  
+  
+#files{  
+  width:320px;  
+  margin:6px auto 0 auto;  
+  display:flex;  
+  justify-content:space-between;  
+  font-size:13px;  
+  font-weight:bold;  
+}  
+  
+/* PROMO */  
+.overlay{  
+  position:fixed;  
+  top:0; left:0;  
+  width:100%; height:100%;  
+  background:rgba(0,0,0,0.6);  
+  display:none;  
+  justify-content:center;  
+  align-items:center;  
+}  
+  
+.popup{  
+  background:white;  
+  padding:20px;  
+  border-radius:10px;  
+}  
+  
+.popup img{  
+  width:50px;  
+  margin:10px;  
+  cursor:pointer;  
+}  
+  
+#roomBox{  
+   position: relative;
+  margin: 6px auto;
+  display: inline-block;
+}  
+  
+#scoreBox, #roomBox{
+  position: relative;
+  margin: 6px auto;
+  display: inline-block;
+}
+
+#backBtn{
+  padding:5px 10px;
+  border:none;
+  border-radius:6px;
+  cursor:pointer;
+  background:#333;
+  color:gold;
+}
+  
+</style>  
+</head>  
+
+<div id="scoreBox">
+  ⚔ <span id="whiteLabel">User1</span>
+  <span id="scoreWhite">0</span>
+  - 
+  <span id="scoreBlack">0</span>
+  <span id="blackLabel">User2</span>
+  ⚔
+</div>
+
+<div id="roomBox">  
+ <span id="roomName">Room 1 : Babak 1</span>  
+  | ⏱ <span id="roomTimer">15:00</span>
+</div>
+  <!-- 🔥 TOMBOL -->
+  <button id="backBtn">
+    ⬅ Kembali
+  </button>
+
+
+<body> 
+<div 
+style="  
+  display:flex;  
+  align-items:center;  
+  justify-content:center;  
+  gap:10px;  
+  margin-top:10px;  
+">
+  
+</div>  <!-- USER 2 -->  <div>  
+  <b>User 2 :</b> <span id="blackName"></span>  
+  | ⏱ <span id="blackTime">01:00</span>  
+</div> 
+<p id="status"></p>  <!-- BOARD AREA -->  <div style="display:flex; justify-content:center;">   
+ <div>  
+ 
+    <div id="board"></div>  
+
+  </div>  </div>  <!-- USER 1 -->  <div style="margin-top:10px;">  
+  <b>User 1 :</b> <span id="whiteName"></span>  
+  | ⏱ <span id="whiteTime">01:00</span>  
+</div>  <div id="files"></div>  <div id="promoOverlay" class="overlay">  
+  <div class="popup">  
+    <h3>Pilih Promosi</h3>  
+    <div id="promoChoices"></div>  
+  </div>  
+</div>  
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-app.js";
+
+import {
+  getDatabase,
+  ref,
+  set,
+  onValue
+} from "https://www.gstatic.com/firebasejs/12.12.1/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD2e9tVMureuJ-nqXzawDA-rj3m5rAovXI",
+  authDomain: "games-chess-club.firebaseapp.com",
+  databaseURL: "https://games-chess-club-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "games-chess-club",
+  storageBucket: "games-chess-club.firebasestorage.app",
+  messagingSenderId: "419245705092",
+  appId: "1:419245705092:web:f765e18888a51ae77e7fd1"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+window.db = db;
+window.dbRef = ref;
+window.dbSet = set;
+window.dbOnValue = onValue;
+</script>
+
+<script>  
+
+const roomId = localStorage.getItem("roomId");
+const myColor = localStorage.getItem("myColor");
+    
+const moveSound = new Audio("move.mp3");  
+const captureSound = new Audio("capture.mp3");  
+const checkSound = new Audio("check.mp3");  
+  
+function playSound(sound){  
+  sound.currentTime = 0;  
+  sound.play();  
+}  
+  
+// PIECES  
+const pieces={  
+r:"<img src='https://images.chesscomfiles.com/chess-themes/pieces/neo/150/br.png'>",  
+n:"<img src='https://images.chesscomfiles.com/chess-themes/pieces/neo/150/bn.png'>",  
+b:"<img src='https://images.chesscomfiles.com/chess-themes/pieces/neo/150/bb.png'>",  
+q:"<img src='https://images.chesscomfiles.com/chess-themes/pieces/neo/150/bq.png'>",  
+k:"<img src='https://images.chesscomfiles.com/chess-themes/pieces/neo/150/bk.png'>",  
+p:"<img src='https://images.chesscomfiles.com/chess-themes/pieces/neo/150/bp.png'>",  
+R:"<img src='https://images.chesscomfiles.com/chess-themes/pieces/neo/150/wr.png'>",  
+N:"<img src='https://images.chesscomfiles.com/chess-themes/pieces/neo/150/wn.png'>",  
+B:"<img src='https://images.chesscomfiles.com/chess-themes/pieces/neo/150/wb.png'>",  
+Q:"<img src='https://images.chesscomfiles.com/chess-themes/pieces/neo/150/wq.png'>",  
+K:"<img src='https://images.chesscomfiles.com/chess-themes/pieces/neo/150/wk.png'>",  
+P:"<img src='https://images.chesscomfiles.com/chess-themes/pieces/neo/150/wp.png'>"  
+};  
+  
+// BOARD  
+let board=[  
+["r","n","b","q","k","b","n","r"],  
+["p","p","p","p","p","p","p","p"],  
+["","","","","","","",""],  
+["","","","","","","",""],  
+["","","","","","","",""],  
+["","","","","","","",""],  
+["P","P","P","P","P","P","P","P"],  
+["R","N","B","Q","K","B","N","R"]  
+];  
+  
+let turn="white";  
+let selected=null;  
+let promotion=null;  
+let lastMove=null;  
+let moved={K:false,Rl:false,Rr:false,k:false,rl:false,rr:false};  
+let playerScore = {
+  user1: parseFloat(localStorage.getItem("user1Score")) || 0,
+  user2: parseFloat(localStorage.getItem("user2Score")) || 0
+};
+scoreWhite = parseFloat(localStorage.getItem("scoreWhite")) || 0;
+scoreBlack = parseFloat(localStorage.getItem("scoreBlack")) || 0;
+
+let gameEnded = false;  
+let flipped = false;
+let restartTimer = null;
+  
+// TIMER  
+let startDelayTimer = null;
+let whiteTime = 60;  
+let blackTime = 60;  
+let increment = 1;  
+let timerInterval = null;  
+let roomSeconds = 15 * 60; // 15 menit 
+let roomNumber = 1;
+let babakNumber = 1;
+let timerStarted = false;
+let activeColor = "white";
+let whitePlayer = "Putih";
+let blackPlayer = "Hitam";
+let user1 = "User1";
+let user2 = "User2";
+
+function startTurnDelay(){
+
+  clearTimeout(startDelayTimer);
+
+  startDelayTimer = setTimeout(()=>{
+    
+    // kalau masih belum ada gerakan & game belum selesai
+    if(!timerStarted && !gameEnded){
+      startTimer(); // 🔥 baru mulai timer
+    }
+
+  }, 5000); // 5 detik
+}
+  
+// FORMAT TIME  
+function formatTime(sec){  
+  let m = Math.floor(sec / 60);  
+  let s = sec % 60;  
+  return m + ":" + s.toString().padStart(2,"0");  
+}  
+  
+function updateTimerUI(){  
+  document.getElementById("whiteTime").innerText = formatTime(whiteTime);  
+  document.getElementById("blackTime").innerText = formatTime(blackTime);  
+}  
+  
+function startTimer(){  
+  if(timerInterval) return;  
+  timerStarted = true;
+  timerInterval = setInterval(()=>{  
+  
+    let active = getActiveColor();
+
+if(active === "white"){
+  whiteTime--;
+} else {
+  blackTime--;
+}
+    saveGame();
+    updateTimerUI();  
+  
+    if(whiteTime <= 0){  
+  clearInterval(timerInterval);  
+  endGame("black", "timeout");  
+}  
+  
+if(blackTime <= 0){  
+  clearInterval(timerInterval);  
+  endGame("white", "timeout");  
+}  
+  },1000);  
+    
+updateRoomUI();
+}  
+  
+// DRAW  
+function draw(){  
+const el=document.getElementById("board");  
+el.innerHTML="";  
+  
+for(let r=0;r<8;r++){  
+for(let c=0;c<8;c++){  
+  
+let rr = flipped ? 7 - r : r;  
+let cc = flipped ? 7 - c : c;  
+  
+let cell=document.createElement("div");  
+cell.className="cell "+((rr+cc)%2?"black":"white");  
+  
+if(selected && selected.r===rr && selected.c===cc){  
+cell.classList.add("selected");  
+}  
+  
+if(board[rr][cc]){  
+cell.innerHTML=pieces[board[rr][cc]];  
+}  
+  
+cell.onclick=()=>click(rr,cc);  
+el.appendChild(cell);  
+  
+}}  
+updateStatus();  
+}  
+  
+function isWhite(p){return p===p.toUpperCase();}  
+  
+// VALID MOVE (FULL)  
+function valid(fr,fc,tr,tc){  
+let p=board[fr][fc];  
+let t=board[tr][tc];  
+if(!p) return false;  
+if(t && isWhite(p)===isWhite(t)) return false;  
+  
+let dr=tr-fr, dc=tc-fc;  
+let absR=Math.abs(dr), absC=Math.abs(dc);  
+  
+switch(p.toLowerCase()){  
+  
+case "p":  
+let dir=isWhite(p)?-1:1;  
+if(dc===0 && !t){  
+if(dr===dir) return true;  
+if((fr===6||fr===1)&&dr===2*dir && !board[fr+dir][fc]) return true;  
+}  
+if(absC===1 && dr===dir){  
+if(t) return true;  
+if(lastMove && lastMove.p.toLowerCase()==="p"){  
+if(lastMove.tr===fr && lastMove.tc===tc) return true;  
+}  
+}  
+return false;  
+  
+case "r":  
+if(dr&&dc) return false;  
+return path(fr,fc,tr,tc);  
+  
+case "b":  
+if(absR!==absC) return false;  
+return path(fr,fc,tr,tc);  
+  
+case "q":  
+if(dr===0||dc===0||absR===absC) return path(fr,fc,tr,tc);  
+return false;  
+  
+case "n":  
+return (absR===2&&absC===1)||(absR===1&&absC===2);  
+
+
+  case "k":
+  return validKingMove(fr, fc, tr, tc, p);
+
+if(absR<=1 && absC<=1) return true;
+
+// CASTLING WHITE
+if(p==="K"){
+  if(canCastle(fr,fc,tr,tc,"white")) return true;
+}
+
+// CASTLING BLACK
+if(p==="k"){
+  if(canCastle(fr,fc,tr,tc,"black")) return true;
+} 
+    return false;
+}
+}
+function path(fr,fc,tr,tc){  
+let dr=Math.sign(tr-fr), dc=Math.sign(tc-fc);  
+let r=fr+dr,c=fc+dc;  
+while(r!==tr||c!==tc){  
+if(board[r][c]) return false;  
+r+=dr;c+=dc;  
+}  
+return true;  
+}  
+  
+// CLICK  
+function click(r,c){  
+  let p = board[r][c];  
+  
+  if(selected){  
+  
+    let from = board[selected.r][selected.c];  
+  
+    // 🔥 VALID MOVE + ANTI SELF CHECK (KING SAFETY)  
+    if(  
+      valid(selected.r, selected.c, r, c) &&  
+      isKingMoveSafe(selected.r, selected.c, r, c, turn)  
+    ){  
+  
+      let to = board[r][c];  
+  
+      // SOUND  
+      if(to){  
+        playSound(captureSound);  
+      } else {  
+        playSound(moveSound);  
+      }  
+  
+      // EN PASSANT  
+      if(from.toLowerCase() === "p" && c !== selected.c && !to){  
+        board[selected.r][c] = "";  
+      }  
+      
+      // WHITE CASTLE
+if(from === "K" && selected.c === 4 && r === 7 && c === 6){
+  board[7][5] = board[7][7];
+  board[7][7] = "";
+}
+
+if(from === "K" && selected.c === 4 && r === 7 && c === 2){
+  board[7][3] = board[7][0];
+  board[7][0] = "";
+}
+
+// BLACK CASTLE
+if(from === "k" && selected.c === 4 && r === 0 && c === 6){
+  board[0][5] = board[0][7];
+  board[0][7] = "";
+}
+
+if(from === "k" && selected.c === 4 && r === 0 && c === 2){
+  board[0][3] = board[0][0];
+  board[0][0] = "";
+}
+  
+      // MOVE PIECE  
+      board[r][c] = from;  
+      board[selected.r][selected.c] = "";  
+  
+      // PROMOTION TRIGGER  
+      if(from === "P" && r === 0){  
+  promotion = {r,c,color:"white"};  
+  showPromotion("white");
+}  
+
+if(from === "p" && r === 7){  
+  promotion = {r,c,color:"black"};  
+  showPromotion("black");
+}
+  
+      // LAST MOVE  
+      lastMove = {  
+        fr: selected.r,  
+        fc: selected.c,  
+        tr: r,  
+        tc: c,  
+        p: from  
+      };  
+  
+      // MOVED FLAGS (CASTLING TRACK)  
+      if(from === "K") moved.K = true;  
+      if(from === "k") moved.k = true;  
+      if(from === "R" && selected.c === 0) moved.Rl = true;  
+      if(from === "R" && selected.c === 7) moved.Rr = true;  
+      if(from === "r" && selected.c === 0) moved.rl = true;  
+      if(from === "r" && selected.c === 7) moved.rr = true;  
+  
+      // TURN SWITCH  
+      let movedColor = turn;  
+      turn = turn === "white" ? "black" : "white";  
+  
+      // INCREMENT TIME  
+      if(movedColor === "white") whiteTime += increment;  
+      else blackTime += increment;  
+  
+      if(!timerStarted){
+  clearTimeout(startDelayTimer); // 🔥 batalkan delay
+  startTimer();
+}
+      saveGame();
+    }  
+  
+    selected = null;  
+    draw();  
+    return;  
+  }  
+  
+  // SELECT PIECE  
+  if(!p) return;  
+  
+  if(turn === "white" && !isWhite(p)) return;  
+  if(turn === "black" && isWhite(p)) return;  
+  
+  selected = {r,c};  
+  draw();  
+}  
+  
+// STATUS  
+function updateStatus(){  
+let text="";  
+if(inCheck(turn)){  
+if(!hasMove(turn)) text="Checkmate!";  
+else text="Check!";  
+}else{  
+if(!hasMove(turn)) text="Stalemate!";  
+else text="Giliran: "+(turn==="white"?"Putih":"Hitam");  
+}  
+document.getElementById("status").innerText=text;  
+}  
+  
+// FIND KING POSITION  
+function findKing(color){  
+  let king = color === "white" ? "K" : "k";  
+  
+  for(let r=0;r<8;r++){  
+    for(let c=0;c<8;c++){  
+      if(board[r][c] === king){  
+        return {r,c};  
+      }  
+    }  
+  }  
+  return null;  
+}  
+  
+// CHECK DETECTION  
+function inCheck(color){  
+  let kingPos = findKing(color);  
+  if(!kingPos) return false;  
+  
+  let enemyWhite = (color === "black");  
+  
+  for(let r=0;r<8;r++){  
+    for(let c=0;c<8;c++){  
+      let p = board[r][c];  
+      if(!p) continue;  
+  
+      // lawan saja  
+      if(isWhite(p) === enemyWhite){  
+        if(valid(r,c,kingPos.r,kingPos.c)){  
+          return true;  
+        }  
+      }  
+    }  
+  }  
+  return false;  
+}  
+  
+function hasMove(color){
+
+  let isWhiteTurn = (color === "white");
+
+  for(let r=0;r<8;r++){
+    for(let c=0;c<8;c++){
+
+      let p = board[r][c];
+      if(!p) continue;
+
+      if(isWhite(p) !== isWhiteTurn) continue;
+
+      for(let tr=0;tr<8;tr++){
+        for(let tc=0;tc<8;tc++){
+
+          if(valid(r,c,tr,tc)){
+
+            let backup = JSON.parse(JSON.stringify(board));
+
+            board[tr][tc] = board[r][c];
+            board[r][c] = "";
+
+            // simulasi castling rook
+            if(p === "K" && c === 4 && tr === 7 && tc === 6){
+              board[7][5] = board[7][7];
+              board[7][7] = "";
+            }
+
+            if(p === "K" && c === 4 && tr === 7 && tc === 2){
+              board[7][3] = board[7][0];
+              board[7][0] = "";
+            }
+
+            if(p === "k" && c === 4 && tr === 0 && tc === 6){
+              board[0][5] = board[0][7];
+              board[0][7] = "";
+            }
+
+            if(p === "k" && c === 4 && tr === 0 && tc === 2){
+              board[0][3] = board[0][0];
+              board[0][0] = "";
+            }
+
+            let stillCheck = inCheck(color);
+
+            board = backup;
+
+            if(!stillCheck){
+              return true;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return false;
+}
+  
+function isKingMoveSafe(fr,fc,tr,tc,color){
+
+  let backup = JSON.parse(JSON.stringify(board));
+
+  let piece = board[fr][fc];
+
+  // simulasi move
+  board[tr][tc] = piece;
+  board[fr][fc] = "";
+
+  // simulasi rook saat castling
+  if(piece === "K" && fc === 4 && tc === 6){
+    board[7][5] = board[7][7];
+    board[7][7] = "";
+  }
+
+  if(piece === "K" && fc === 4 && tc === 2){
+    board[7][3] = board[7][0];
+    board[7][0] = "";
+  }
+
+  if(piece === "k" && fc === 4 && tc === 6){
+    board[0][5] = board[0][7];
+    board[0][7] = "";
+  }
+
+  if(piece === "k" && fc === 4 && tc === 2){
+    board[0][3] = board[0][0];
+    board[0][0] = "";
+  }
+
+  let safe = !inCheck(color);
+
+  board = backup;
+
+  return safe;
+}
+
+function validKingMove(fr, fc, tr, tc, piece){
+
+  let dr = Math.abs(tr - fr);
+  let dc = Math.abs(tc - fc);
+
+  // gerak normal 1 kotak
+  if(dr <= 1 && dc <= 1){
+    return true;
+  }
+
+  // rokade putih
+  if(piece === "K" && fr === 7 && fc === 4){
+
+    // short
+    if(tr === 7 && tc === 6){
+      if(!moved.K && !moved.Rr &&
+         !board[7][5] && !board[7][6]){
+        return true;
+      }
+    }
+
+    // long
+    if(tr === 7 && tc === 2){
+      if(!moved.K && !moved.Rl &&
+         !board[7][1] && !board[7][2] && !board[7][3]){
+        return true;
+      }
+    }
+  }
+
+  // rokade hitam
+  if(piece === "k" && fr === 0 && fc === 4){
+
+    // short
+    if(tr === 0 && tc === 6){
+      if(!moved.k && !moved.rr &&
+         !board[0][5] && !board[0][6]){
+        return true;
+      }
+    }
+
+    // long
+    if(tr === 0 && tc === 2){
+      if(!moved.k && !moved.rl &&
+         !board[0][1] && !board[0][2] && !board[0][3]){
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+function updateRoomTimer(){  
+  let m = Math.floor(roomSeconds / 60);  
+  let s = roomSeconds % 60;  
+  
+  document.getElementById("roomTimer").innerText =  
+    m + ":" + s.toString().padStart(2,"0");  
+}  
+  
+function updateStatus(){  
+  
+  if(gameEnded) return;  
+  
+  let check = inCheck(turn);  
+  let move = hasMove(turn);  
+  
+  if(check && !move){  
+  
+    let winner = turn === "white" ? "black" : "white";  
+    let winnerText = winner === "white" ? "Putih" : "Hitam";  
+  
+    document.getElementById("status").innerText =  
+      "Checkmate! " + winnerText + " menang";  
+  
+    endGame(winner);  
+    return;  
+  }  
+  
+  if(!check && !move){  
+    document.getElementById("status").innerText =  
+      "Stalemate! Draw";  
+  
+    endGame("draw");  
+    return;  
+  }  
+  
+  if(check){  
+    document.getElementById("status").innerText = "Check!";  
+  } else {  
+    document.getElementById("status").innerText =  
+      "Giliran: " + (turn==="white"?"Putih":"Hitam");  
+  }  
+}  
+  
+function resetGame(){  
+  board=[  
+    ["r","n","b","q","k","b","n","r"],  
+    ["p","p","p","p","p","p","p","p"],  
+    ["","","","","","","",""],  
+    ["","","","","","","",""],  
+    ["","","","","","","",""],  
+    ["","","","","","","",""],  
+    ["P","P","P","P","P","P","P","P"],  
+    ["R","N","B","Q","K","B","N","R"]  
+  ];  
+
+  turn = "white";  
+  selected = null;  
+  lastMove = null;  
+  gameEnded = false;  
+
+  whiteTime = 60;  
+  blackTime = 60;  
+
+  clearInterval(timerInterval);  
+  timerInterval = null;  
+
+  updateTimerUI();  
+  updateUserUI();  
+
+  draw();  
+  updateStatus();  
+  timerStarted = false;
+startTurnDelay();
+}
+  
+function endGame(result){  
+  if(gameEnded) return;  
+  gameEnded = true;  
+  
+  clearInterval(timerInterval);  
+  
+  if(result === "white" || result === "black"){
+  let winner = getPlayerByColor(result);
+  playerScore[winner] += 1;
+}
+
+if(result === "draw"){
+  playerScore.user1 += 0.5;
+  playerScore.user2 += 0.5;
+}
+
+babakNumber++;
+updateRoomUI();
+
+localStorage.setItem("user1Score", playerScore.user1);
+localStorage.setItem("user2Score", playerScore.user2);
+
+localStorage.setItem("scoreWhite", scoreWhite);
+localStorage.setItem("scoreBlack", scoreBlack);
+updateScore();
+  setTimeout(()=>{
+  showGameOver(result);
+}, 500);
+  
+  updateScore();  
+} 
+  
+function flipBoard(){  
+  flipped = !flipped;  
+  draw();  
+  updateUserUI();
+}  
+
+function showGameOver(result){
+  let text = "";
+
+  if(result === "white"){
+    text = "Putih Menang!";
+  } else if(result === "black"){
+    text = "Hitam Menang!";
+  } else {
+    text = "Draw!";
+  }
+
+  document.getElementById("gameOverText").innerText = text;
+  document.getElementById("gameOverOverlay").style.display = "flex";
+
+  startAutoRestart(); // 🔥 langsung jalan tanpa klik
+}
+
+function continueAfterGame(){
+  document.getElementById("gameOverOverlay").style.display = "none";
+
+  flipBoard();
+  resetGame();
+}
+
+function startAutoRestart(){
+  let timeLeft = 15;
+
+  document.getElementById("countdownText").innerText =
+    "Game dimulai dalam " + timeLeft + " detik...";
+
+  restartTimer = setInterval(()=>{
+    timeLeft--;
+
+    document.getElementById("countdownText").innerText =
+      "Game dimulai dalam " + timeLeft + " detik...";
+
+    if(timeLeft <= 0){
+      clearInterval(restartTimer);
+
+      document.getElementById("gameOverOverlay").style.display = "none";
+
+      flipBoard();
+      resetGame();
+
+      document.getElementById("countdownText").innerText = "";
+    }
+  }, 1000);
+}
+
+function updateScore(){
+  document.getElementById("scoreWhite").innerText = playerScore.user1;
+document.getElementById("scoreBlack").innerText = playerScore.user2;
+
+document.getElementById("whiteLabel").innerText = user1;
+document.getElementById("blackLabel").innerText = user2;
+
+  document.getElementById("whiteLabel").innerText = "User1";
+  document.getElementById("blackLabel").innerText = "User2";
+}
+
+function updateUserUI(){
+
+  const w = flipped ? blackPlayer : whitePlayer;
+  const b = flipped ? whitePlayer : blackPlayer;
+
+  document.getElementById("whiteName").innerText = w;
+  document.getElementById("blackName").innerText = b;
+}
+
+function getActiveColor(){
+  // kalau tidak flip: normal
+  if(!flipped) return turn;
+
+  return turn === "white" ? "black" : "white";
+}
+
+function getPlayerByColor(color){
+  if(!flipped){
+    return color === "white" ? "user1" : "user2";
+  } else {
+    return color === "white" ? "user2" : "user1";
+  }
+}
+
+let roomInterval = null;
+
+function showPromotion(color){
+  const overlay = document.getElementById("promoOverlay");
+  const choices = document.getElementById("promoChoices");
+
+  overlay.style.display = "flex";
+  choices.innerHTML = "";
+
+  const opts = ["q","r","b","n"];
+
+  opts.forEach(p=>{
+    const piece = color === "white" ? p.toUpperCase() : p;
+
+    const div = document.createElement("div");
+    div.innerHTML = pieces[piece];
+
+    div.onclick = () => {
+      board[promotion.r][promotion.c] = piece;
+
+      promotion = null;
+      overlay.style.display = "none";
+
+      draw();
+      saveGame();
+    };
+
+    choices.appendChild(div);
+  });
+}
+
+function startRoomTimer(){
+  if(roomInterval) return;
+
+  roomInterval = setInterval(()=>{
+    if(roomSeconds > 0){
+      roomSeconds--;
+      updateRoomTimer();
+    }
+  },1000);
+}
+
+function stopRoomTimer(){
+  clearInterval(roomInterval);
+  roomInterval = null;
+}
+
+function updateRoomUI(){
+  document.getElementById("roomName").innerText =
+    "Room " + roomNumber + " : Babak " + babakNumber;
+}
+
+function saveGame(){
+  localStorage.setItem("board", JSON.stringify(board));
+  localStorage.setItem("turn", turn);
+  localStorage.setItem("whiteTime", whiteTime);
+  localStorage.setItem("blackTime", blackTime);
+  localStorage.setItem("roomSeconds", roomSeconds);
+  localStorage.setItem("flipped", flipped ? "1" : "0");
+  localStorage.setItem("lastTick", Date.now());
+localStorage.setItem("timerStarted", timerStarted ? "1" : "0");
+
+  // 🔥 penting
+  localStorage.setItem("timerStarted", timerStarted ? "1" : "0");
+  localStorage.setItem("lastTick", Date.now());
+  
+  if(roomId){
+  dbSet(dbRef(db,"rooms/"+roomId),{
+    board: board,
+    turn: turn,
+    whiteTime: whiteTime,
+    blackTime: blackTime,
+    flipped: flipped
+  });
+}
+}
+
+function canCastle(fr, fc, tr, tc, color){
+
+  let row = color === "white" ? 7 : 0;
+
+  if(fr !== row || fc !== 4) return false;
+
+  // SHORT CASTLE (king move 2 kanan)
+  if(tc - fc === 2){
+
+    if(color === "white" && (moved.K || moved.Rr)) return false;
+    if(color === "black" && (moved.k || moved.rr)) return false;
+
+    if(board[row][5] || board[row][6]) return false;
+    if(inCheck(color)) return false;
+
+    return true;
+  }
+
+  // LONG CASTLE (king move 2 kiri)
+  if(tc - fc === -2){
+
+    if(color === "white" && (moved.K || moved.Rl)) return false;
+    if(color === "black" && (moved.k || moved.rl)) return false;
+
+    if(board[row][1] || board[row][2] || board[row][3]) return false;
+    if(inCheck(color)) return false;
+
+    return true;
+  }
+
+  return false;
+}
+
+function doCastle(from, r, c){
+
+  // putih pendek
+  if(from === "K" && r === 7 && c === 6){
+    board[7][6] = "K";
+    board[7][5] = "R";
+    board[7][4] = "";
+    board[7][7] = "";
+    moved.K = true;
+    moved.Rr = true;
+    return true;
+  }
+
+  // putih panjang
+  if(from === "K" && r === 7 && c === 2){
+    board[7][2] = "K";
+    board[7][3] = "R";
+    board[7][4] = "";
+    board[7][0] = "";
+    moved.K = true;
+    moved.Rl = true;
+    return true;
+  }
+
+  // hitam pendek
+  if(from === "k" && r === 0 && c === 6){
+    board[0][6] = "k";
+    board[0][5] = "r";
+    board[0][4] = "";
+    board[0][7] = "";
+    moved.k = true;
+    moved.rr = true;
+    return true;
+  }
+
+  // hitam panjang
+  if(from === "k" && r === 0 && c === 2){
+    board[0][2] = "k";
+    board[0][3] = "r";
+    board[0][4] = "";
+    board[0][0] = "";
+    moved.k = true;
+    moved.rl = true;
+    return true;
+  }
+
+  return false;
+}
+
+function loadGame(){
+  let savedBoard = localStorage.getItem("board");
+
+  if(savedBoard){
+    board = JSON.parse(savedBoard);
+    turn = localStorage.getItem("turn") || "white";
+    whiteTime = parseInt(localStorage.getItem("whiteTime")) || 60;
+    blackTime = parseInt(localStorage.getItem("blackTime")) || 60;
+    roomSeconds = parseInt(localStorage.getItem("roomSeconds")) || 900;
+    flipped = localStorage.getItem("flipped") === "1";
+
+    timerStarted = localStorage.getItem("timerStarted") === "1";
+
+    // 🔥 HITUNG SELISIH WAKTU
+    let last = parseInt(localStorage.getItem("lastTick"));
+    if(last && timerStarted){
+      let now = Date.now();
+      let diff = Math.floor((now - last)/1000);
+
+      let active = getActiveColor();
+
+      if(active === "white"){
+        whiteTime -= diff;
+      } else {
+        blackTime -= diff;
+      }
+
+      roomSeconds -= diff;
+    }
+  }
+}
+
+document.getElementById("backBtn").onclick = function(){
+
+  // 🔥 HAPUS SEMUA DATA
+  localStorage.clear();
+
+  // 🔥 STOP SEMUA TIMER
+  clearInterval(timerInterval);
+  clearInterval(roomInterval);
+  clearInterval(restartTimer);
+
+  // 🔥 RESET STATE
+  board = null;
+  turn = null;
+  selected = null;
+  gameEnded = false;
+
+  // 🔥 PINDAH HALAMAN
+  window.location.href = "homepage.html";
+};
+
+function listenRoom(){
+
+  if(!roomId) return;
+  if(!window.db) return;
+
+  window.dbOnValue(
+    window.dbRef(window.db,"rooms/"+roomId),
+    (snap)=>{
+
+      let data = snap.val();
+
+      if(!data) return;
+
+      board = data.board;
+      turn = data.turn;
+      whiteTime = data.whiteTime;
+      blackTime = data.blackTime;
+      flipped = data.flipped;
+
+      draw();
+      updateTimerUI();
+    }
+  );
+}
+
+loadGame();
+listenRoom();
+draw();
+updateTimerUI();
+updateRoomTimer();
+updateScore();
+updateRoomUI();
+startTimer();
+startRoomTimer();
+
+
+</script>  
+
+<div id="gameOverOverlay" class="overlay">
+  <div class="popup">
+    <h2 id="gameOverText">Game Over</h2>
+    <p id="countdownText"></p>
+  </div>
+</div>
+
+</body>  
+</html> 
