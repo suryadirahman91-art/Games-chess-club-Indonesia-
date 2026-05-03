@@ -1,8 +1,10 @@
-<!DOCTYPE html><html lang="id">
+<!DOCTYPE html>
+<html lang="id">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>GCC Indonesia Lobby</title>
+
 <style>
 body{
   font-family:Arial;
@@ -10,6 +12,7 @@ body{
   background:#f5f5f5;
   padding-top:80px;
 }
+
 .container{
   width:320px;
   margin:auto;
@@ -18,6 +21,7 @@ body{
   border-radius:12px;
   box-shadow:0 4px 15px rgba(0,0,0,.15);
 }
+
 button{
   width:100%;
   padding:12px;
@@ -27,8 +31,10 @@ button{
   cursor:pointer;
   font-size:16px;
 }
+
 #createBtn{background:#222;color:gold;}
 #joinBtn{background:#444;color:white;}
+
 input{
   width:100%;
   padding:10px;
@@ -38,35 +44,114 @@ input{
   text-align:center;
 }
 </style>
+
+<!-- FIREBASE -->
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
 </head>
+
 <body>
+
 <div class="container">
   <h2>GCC Indonesia</h2>
+
   <button id="createBtn" onclick="createRoom()">Create Room</button>
+
   <input id="roomInput" placeholder="Masukkan kode room">
+
   <button id="joinBtn" onclick="joinRoom()">Join Room</button>
-</div><script>
-function randomRoom(){
-  return Math.random().toString(36).substring(2,8).toUpperCase();
+</div>
+
+<script>
+
+// ================= FIREBASE CONFIG =================
+// ⚠️ GANTI INI DENGAN PUNYAMU
+const firebaseConfig = {
+  apiKey: "YOUR_KEY",
+  authDomain: "YOUR_DOMAIN",
+  databaseURL: "YOUR_DB_URL",
+  projectId: "YOUR_ID",
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// ================= BOARD INIT =================
+function getBoard(){
+  return [
+    ["r","n","b","q","k","b","n","r"],
+    ["p","p","p","p","p","p","p","p"],
+    ["","","","","","","",""],
+    ["","","","","","","",""],
+    ["","","","","","","",""],
+    ["","","","","","","",""],
+    ["P","P","P","P","P","P","P","P"],
+    ["R","N","B","Q","K","B","N","R"]
+  ];
 }
 
+// ================= CREATE ROOM =================
 function createRoom(){
-  const roomId = randomRoom();
-  localStorage.setItem('roomId',roomId);
-  localStorage.setItem('myColor','white');
-  alert('Kode room: '+roomId);
-  window.location.href='gcc.html';
+
+  const roomId = Math.random().toString(36).substring(2,8).toUpperCase();
+
+  db.ref("rooms/" + roomId).set({
+    board: getBoard(),
+    turn: "white",
+    white: true,
+    black: false
+  });
+
+  localStorage.setItem("roomId", roomId);
+  localStorage.setItem("myColor", "white");
+
+  alert("Room dibuat: " + roomId);
+
+  window.location.href = "gcc.html";
 }
 
+// ================= JOIN ROOM =================
 function joinRoom(){
-  const roomId=document.getElementById('roomInput').value.trim().toUpperCase();
+
+  const roomId = document.getElementById("roomInput")
+    .value.trim().toUpperCase();
+
   if(!roomId){
-    alert('Masukkan kode room');
+    alert("Masukkan kode room");
     return;
   }
-  localStorage.setItem('roomId',roomId);
-  localStorage.setItem('myColor','black');
-  window.location.href='gcc.html';
+
+  const ref = db.ref("rooms/" + roomId);
+
+  ref.once("value", snap => {
+
+    if(!snap.exists()){
+      alert("Room tidak ditemukan");
+      return;
+    }
+
+    let data = snap.val();
+
+    if(!data.white){
+      ref.update({ white: true });
+      localStorage.setItem("myColor","white");
+    }
+    else if(!data.black){
+      ref.update({ black: true });
+      localStorage.setItem("myColor","black");
+    }
+    else {
+      alert("Room penuh");
+      return;
+    }
+
+    localStorage.setItem("roomId", roomId);
+    window.location.href = "gcc.html";
+  });
 }
-</script></body>
+
+</script>
+
+</body>
 </html>
